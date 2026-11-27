@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{7B3E2C41-5A9D-4E8F-9C1B-2D6A4F0E8B13}</ProjectGuid>
+    <RootNamespace>ProtoLineDemo</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <UseDebugLibraries>true</UseDebugLibraries>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+
+  <!-- vcpkg: manifest mode (залежності з vcpkg.json ставляться автоматично при збиранні) -->
+  <PropertyGroup Label="Vcpkg">
+    <VcpkgEnableManifest>true</VcpkgEnableManifest>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+
+  <PropertyGroup>
+    <ProtoSrcDir>$(ProjectDir)proto\</ProtoSrcDir>
+    <ProtoGenDir>$(ProjectDir)generated\</ProtoGenDir>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(ProtoGenDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_CONSOLE;NOMINMAX;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- 4251/4267/4244: типові попередження з хедерів protobuf/abseil -->
+      <DisableSpecificWarnings>4251;4267;4244;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClCompile Include="main.cpp" />
+    <!-- Генерується з proto/line.proto перед компіляцією -->
+    <ClCompile Include="generated\line.pb.cc" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="generated\line.pb.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="proto\line.proto" />
+    <None Include="vcpkg.json" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+
+  <!--
+    Генерація C++ коду з .proto.
+    Запускається ПІСЛЯ того, як vcpkg поставив пакети, і ПЕРЕД компіляцією.
+    protoc береться з vcpkg (tools\protobuf\protoc.exe), тож версії protoc і бібліотеки збігаються.
+    Якщо хочеш свій protoc — перевизнач властивість ProtocExe.
+  -->
+  <Target Name="GenerateProtobuf"
+          AfterTargets="VcpkgInstallManifestDependencies"
+          BeforeTargets="ClCompile"
+          Inputs="$(ProtoSrcDir)line.proto"
+          Outputs="$(ProtoGenDir)line.pb.cc;$(ProtoGenDir)line.pb.h">
+    <PropertyGroup>
+      <ProtocExe Condition="'$(ProtocExe)'==''">$(_ZVcpkgCurrentInstalledDir)tools\protobuf\protoc.exe</ProtocExe>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(ProtocExe)')"
+           Text="protoc.exe not found at '$(ProtocExe)'. Make sure vcpkg integration is enabled (see README.md)." />
+    <MakeDir Directories="$(ProtoGenDir)" />
+    <Message Importance="high" Text="protoc: $(ProtoSrcDir)line.proto -> $(ProtoGenDir)" />
+    <Exec Command="&quot;$(ProtocExe)&quot; --proto_path=&quot;$(ProtoSrcDir.TrimEnd('\'))&quot; --cpp_out=&quot;$(ProtoGenDir.TrimEnd('\'))&quot; &quot;$(ProtoSrcDir)line.proto&quot;" />
+  </Target>
+
+  <Target Name="CleanProtobuf" AfterTargets="Clean">
+    <RemoveDir Directories="$(ProtoGenDir)" />
+  </Target>
+</Project>

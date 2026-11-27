@@ -1,0 +1,6 @@
+.vs/
+x64/
+**/x64/
+**/generated/
+**/vcpkg_installed/
+*.user

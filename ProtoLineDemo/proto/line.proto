@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package geometry;
+
+// Одна точка на площині
+message Point {
+  double x = 1;
+  double y = 2;
+}
+
+// Лінія (полілінія) з набором точок і кількома атрибутами
+message Line {
+  string name           = 1;
+  repeated Point points = 2;
+  uint32 color_rgba     = 3;  // 0xRRGGBBAA
+  double width          = 4;
+  int64  timestamp_ms   = 5;  // коли запаковано
+}
